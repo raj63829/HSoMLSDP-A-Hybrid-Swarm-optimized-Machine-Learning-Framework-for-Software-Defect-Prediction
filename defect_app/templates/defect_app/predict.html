@@ -1,0 +1,252 @@
+{% extends 'defect_app/base.html' %}
+{% block title %}Predict Defect – HSoMLSDP{% endblock %}
+{% block page_title %}<i class="bi bi-lightning-fill me-2" style="color:var(--accent)"></i>Predict Software Defect{% endblock %}
+{% block content %}
+<div class="section-header">
+  <h4>Defect Prediction</h4>
+  <p>Enter software metrics to predict whether a module is defective</p>
+</div>
+
+{% if result %}
+<div class="card-dark mb-4 {% if result.result == 1 %}result-defective{% else %}result-clean{% endif %}">
+  <div class="row align-items-center">
+    <div class="col-auto text-center">
+      <div class="result-icon">{% if result.result == 1 %}🚨{% else %}✅{% endif %}</div>
+    </div>
+    <div class="col">
+      <h4 style="color:{% if result.result == 1 %}var(--accent){% else %}var(--success){% endif %};font-weight:700;margin-bottom:4px;">
+        {{ result.label }}
+      </h4>
+      <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:6px;">
+        <span style="font-size:0.87rem;color:var(--text-muted);">
+          Defect Probability: <strong style="color:{% if result.result == 1 %}var(--accent){% else %}var(--success){% endif %};">{{ result.prob_defective }}%</strong>
+        </span>
+        <span style="font-size:0.87rem;color:var(--text-muted);">
+          Severity: <span class="badge-severity-{{ result.severity|lower }}">{{ result.severity }}</span>
+        </span>
+      </div>
+    </div>
+    <div class="col-auto">
+      <div class="prob-ring" style="border-color:{% if result.result == 1 %}var(--accent){% else %}var(--success){% endif %};color:{% if result.result == 1 %}var(--accent){% else %}var(--success){% endif %};">
+        {{ result.prob_defective }}%
+      </div>
+    </div>
+  </div>
+  {% if result.result == 1 %}
+  <div style="margin-top:12px;padding:10px 14px;background:rgba(233,69,96,0.08);border-radius:8px;font-size:0.82rem;color:var(--text-muted);">
+    <i class="bi bi-info-circle me-2"></i>Recommendation: Review code complexity, increase test coverage, and schedule a code review session.
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="row g-3">
+  <div class="col-md-8">
+    <div class="card-dark">
+      <div class="card-title mb-3"><i class="bi bi-input-cursor me-1"></i>Module Metrics</div>
+      <form method="post">
+        {% csrf_token %}
+        <div class="row g-2 mb-3">
+          <div class="col-md-6">
+            <label class="form-label">Module Name (Optional)</label>
+            {{ form.module_name }}
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Programming Language</label>
+            {{ form.programming_language }}
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Module Type</label>
+            {{ form.module_type }}
+          </div>
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-md-3">
+            <label class="form-label">Lines of Code</label>
+            {{ form.lines_of_code }}
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Cyclomatic Complexity</label>
+            {{ form.cyclomatic_complexity }}
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Code Churn</label>
+            {{ form.code_churn }}
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Num. Functions</label>
+            {{ form.number_of_functions }}
+          </div>
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-md-3">
+            <label class="form-label">Inheritance Depth</label>
+            {{ form.inheritance_depth }}
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Coupling</label>
+            {{ form.coupling }}
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Cohesion (0-1)</label>
+            {{ form.cohesion }}
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Comment Density</label>
+            {{ form.comment_density }}
+          </div>
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-md-3">
+            <label class="form-label">Developer Experience (yrs)</label>
+            {{ form.developer_experience }}
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Prior Bugs</label>
+            {{ form.prior_bugs }}
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Test Coverage (%)</label>
+            {{ form.test_coverage }}
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Code Review Time (hrs)</label>
+            {{ form.code_review_time }}
+          </div>
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-md-3">
+            <label class="form-label">Response Time (s)</label>
+            {{ form.response_time }}
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Memory Usage (MB)</label>
+            {{ form.memory_usage }}
+          </div>
+        </div>
+        <button type="submit" class="btn-accent btn">
+          <i class="bi bi-lightning me-2"></i>Predict Now
+        </button>
+      </form>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card-dark mb-3">
+      <div class="card-title mb-3"><i class="bi bi-robot me-1"></i>Select Model</div>
+      {% if trained_models %}
+      {% for m in trained_models %}
+      <label style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:8px;cursor:pointer;background:var(--bg-card2);margin-bottom:6px;border:1px solid var(--border);">
+        <input type="radio" name="model_id" value="{{ m.id }}" form="predForm" {% if forloop.first %}checked{% endif %} style="accent-color:var(--accent);">
+        <div>
+          <div style="font-size:0.87rem;font-weight:600;">{{ m.display_name }}</div>
+          <div style="font-size:0.75rem;color:var(--text-muted);">Accuracy: {{ m.accuracy }}%</div>
+        </div>
+      </label>
+      {% endfor %}
+      <script>
+        document.querySelector('form').id = 'predForm';
+        document.querySelectorAll('input[type=radio]').forEach(r => {
+          r.form.addEventListener('submit', function() {
+            const sel = document.querySelector('input[name=model_id]:checked');
+            if (!sel) { alert('Select a model'); return false; }
+          });
+        });
+      </script>
+      {% else %}
+      <div style="color:var(--text-muted);font-size:0.83rem;">
+        <i class="bi bi-exclamation-triangle me-1" style="color:var(--accent)"></i>
+        No trained models. <a href="{% url 'train_model' %}" style="color:var(--accent);">Train one first.</a>
+      </div>
+      {% endif %}
+    </div>
+    
+    <div class="card-dark mb-3">
+      <div class="card-title mb-3"><i class="bi bi-magic me-1"></i>Sample Data</div>
+      <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:12px;">
+        Quickly load pre-filled metrics to test the ML prediction models:
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button type="button" class="btn btn-outline-accent w-100 text-start" onclick="loadSampleData('defective')" style="padding:10px 14px;font-size:0.82rem;">
+          <i class="bi bi-bug-fill me-2" style="color:var(--accent);"></i>Load High-Risk Defective
+        </button>
+        <button type="button" class="btn btn-dark-card w-100 text-start" onclick="loadSampleData('clean')" style="border-color:var(--success);color:var(--success);padding:10px 14px;font-size:0.82rem;background:rgba(100,255,218,0.02)">
+          <i class="bi bi-shield-fill-check me-2" style="color:var(--success);"></i>Load Low-Risk Clean
+        </button>
+      </div>
+    </div>
+    
+    <div class="card-dark">
+      <div class="card-title mb-2"><i class="bi bi-info-circle me-1"></i>Metric Guide</div>
+      <div style="font-size:0.78rem;color:var(--text-muted);line-height:1.8;">
+        <strong style="color:var(--text-primary);">Lines of Code:</strong> Total SLOC<br>
+        <strong style="color:var(--text-primary);">Cyclomatic Complexity:</strong> Decision branches<br>
+        <strong style="color:var(--text-primary);">Code Churn:</strong> Lines changed recently<br>
+        <strong style="color:var(--text-primary);">Coupling:</strong> Module dependencies<br>
+        <strong style="color:var(--text-primary);">Cohesion:</strong> Function relatedness (0-1)<br>
+        <strong style="color:var(--text-primary);">Test Coverage:</strong> % code tested
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function loadSampleData(type) {
+  const fields = {
+    defective: {
+      module_name: 'AuthService_HighRisk',
+      programming_language: 'Java',
+      module_type: 'Security',
+      lines_of_code: 2500,
+      cyclomatic_complexity: 45,
+      code_churn: 650,
+      number_of_functions: 85,
+      inheritance_depth: 6,
+      coupling: 15,
+      cohesion: 0.25,
+      comment_density: 0.05,
+      developer_experience: 1,
+      prior_bugs: 18,
+      test_coverage: 15.0,
+      code_review_time: 0.5,
+      response_time: 12.5,
+      memory_usage: 1250.0
+    },
+    clean: {
+      module_name: 'ValidationUtils_Clean',
+      programming_language: 'Python',
+      module_type: 'API',
+      lines_of_code: 200,
+      cyclomatic_complexity: 4,
+      code_churn: 15,
+      number_of_functions: 6,
+      inheritance_depth: 1,
+      coupling: 2,
+      cohesion: 0.85,
+      comment_density: 0.35,
+      developer_experience: 8,
+      prior_bugs: 0,
+      test_coverage: 95.5,
+      code_review_time: 6.0,
+      response_time: 0.15,
+      memory_usage: 45.0
+    }
+  };
+  
+  const data = fields[type];
+  if (!data) return;
+  
+  for (const [key, value] of Object.entries(data)) {
+    const el = document.getElementById(`id_${key}`);
+    if (el) {
+      el.value = value;
+      
+      // Trigger native change/input events in case there are custom event listeners
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  }
+}
+</script>
+{% endblock %}

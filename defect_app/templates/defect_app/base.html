@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}HSoMLSDP – Defect Prediction{% endblock %}</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+<style>
+  :root {
+    --bg-primary: #0d0d1a;
+    --bg-secondary: #1a1a2e;
+    --bg-card: #16213e;
+    --bg-card2: #0f3460;
+    --accent: #e94560;
+    --accent2: #533483;
+    --text-primary: #e0e0ff;
+    --text-muted: #8892b0;
+    --border: #233554;
+    --success: #64ffda;
+    --warning: #ffd700;
+    --sidebar-w: 240px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg-primary); color: var(--text-primary); font-family: 'Segoe UI', sans-serif; min-height: 100vh; display: flex; }
+  
+  /* SIDEBAR */
+  .sidebar { width: var(--sidebar-w); min-height: 100vh; background: var(--bg-secondary); border-right: 1px solid var(--border); display: flex; flex-direction: column; position: fixed; left: 0; top: 0; z-index: 100; }
+  .sidebar-brand { padding: 24px 20px 16px; border-bottom: 1px solid var(--border); }
+  .sidebar-brand h5 { color: var(--accent); font-weight: 700; font-size: 0.85rem; letter-spacing: 0.1em; text-transform: uppercase; }
+  .sidebar-brand small { color: var(--text-muted); font-size: 0.7rem; }
+  .sidebar-nav { padding: 16px 0; flex: 1; }
+  .nav-section-label { font-size: 0.65rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--text-muted); padding: 12px 20px 6px; font-weight: 600; }
+  .sidebar-link { display: flex; align-items: center; gap: 12px; padding: 10px 20px; color: var(--text-muted); text-decoration: none; font-size: 0.87rem; transition: all 0.2s; border-left: 3px solid transparent; }
+  .sidebar-link:hover, .sidebar-link.active { color: var(--text-primary); background: rgba(233,69,96,0.08); border-left-color: var(--accent); }
+  .sidebar-link i { font-size: 1rem; width: 18px; }
+  .sidebar-footer { padding: 16px 20px; border-top: 1px solid var(--border); font-size: 0.8rem; color: var(--text-muted); }
+  
+  /* MAIN */
+  .main-content { margin-left: var(--sidebar-w); flex: 1; min-height: 100vh; display: flex; flex-direction: column; }
+  .topbar { background: var(--bg-secondary); border-bottom: 1px solid var(--border); padding: 12px 28px; display: flex; align-items: center; justify-content: space-between; }
+  .topbar-title { font-size: 1rem; font-weight: 600; color: var(--text-primary); }
+  .topbar-right { display: flex; align-items: center; gap: 14px; }
+  .user-badge { background: var(--bg-card2); border-radius: 8px; padding: 5px 12px; font-size: 0.82rem; color: var(--text-primary); }
+  .content-area { padding: 28px; flex: 1; }
+  
+  /* CARDS */
+  .card-dark { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 22px; }
+  .card-dark .card-title { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-muted); margin-bottom: 8px; }
+  .stat-value { font-size: 2rem; font-weight: 700; color: var(--text-primary); line-height: 1; }
+  .stat-accent { color: var(--accent); }
+  .stat-success { color: var(--success); }
+  .badge-defective { background: rgba(233,69,96,0.15); color: var(--accent); padding: 3px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: 600; }
+  .badge-clean { background: rgba(100,255,218,0.1); color: var(--success); padding: 3px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: 600; }
+  .badge-severity-critical { background: rgba(233,69,96,0.2); color: #ff6b8a; padding: 3px 8px; border-radius: 4px; font-size: 0.7rem; font-weight: 700; }
+  .badge-severity-high { background: rgba(255,165,0,0.15); color: #ffa500; padding: 3px 8px; border-radius: 4px; font-size: 0.7rem; font-weight: 700; }
+  .badge-severity-medium { background: rgba(255,215,0,0.1); color: #ffd700; padding: 3px 8px; border-radius: 4px; font-size: 0.7rem; }
+  .badge-severity-low { background: rgba(100,255,218,0.08); color: var(--success); padding: 3px 8px; border-radius: 4px; font-size: 0.7rem; }
+  .badge-severity-none { background: rgba(136,146,176,0.1); color: var(--text-muted); padding: 3px 8px; border-radius: 4px; font-size: 0.7rem; }
+  
+  /* FORM CONTROLS */
+  .form-control, .form-select { background: var(--bg-card2) !important; border: 1px solid var(--border) !important; color: var(--text-primary) !important; border-radius: 8px !important; }
+  .form-control:focus, .form-select:focus { border-color: var(--accent) !important; box-shadow: 0 0 0 3px rgba(233,69,96,0.15) !important; }
+  .form-control::placeholder { color: var(--text-muted) !important; }
+  .form-label { color: var(--text-muted); font-size: 0.83rem; margin-bottom: 5px; }
+  
+  /* BUTTONS */
+  .btn-accent { background: var(--accent); border: none; color: white; font-weight: 600; border-radius: 8px; padding: 10px 24px; transition: all 0.2s; }
+  .btn-accent:hover { background: #c73652; color: white; transform: translateY(-1px); }
+  .btn-outline-accent { background: transparent; border: 1px solid var(--accent); color: var(--accent); border-radius: 8px; padding: 8px 18px; transition: all 0.2s; }
+  .btn-outline-accent:hover { background: var(--accent); color: white; }
+  .btn-dark-card { background: var(--bg-card2); border: 1px solid var(--border); color: var(--text-primary); border-radius: 8px; padding: 8px 18px; }
+  
+  /* TABLE */
+  .table-dark-custom { width: 100%; border-collapse: collapse; }
+  .table-dark-custom th { background: var(--bg-card2); color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; padding: 10px 14px; border-bottom: 1px solid var(--border); font-weight: 600; }
+  .table-dark-custom td { padding: 10px 14px; border-bottom: 1px solid var(--border); font-size: 0.87rem; color: var(--text-primary); }
+  .table-dark-custom tr:hover td { background: rgba(255,255,255,0.02); }
+  
+  /* METRIC BARS */
+  .metric-bar-wrap { background: var(--bg-card2); border-radius: 4px; height: 6px; overflow: hidden; margin-top: 4px; }
+  .metric-bar { height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+  
+  /* ALERTS */
+  .alert-dark { background: var(--bg-card); border: 1px solid var(--border); color: var(--text-primary); border-radius: 10px; }
+  .alert-success-dark { background: rgba(100,255,218,0.06); border: 1px solid rgba(100,255,218,0.2); color: var(--success); border-radius: 10px; }
+  .alert-danger-dark { background: rgba(233,69,96,0.08); border: 1px solid rgba(233,69,96,0.25); color: #ff8095; border-radius: 10px; }
+  
+  /* SECTION HEADER */
+  .section-header { margin-bottom: 22px; }
+  .section-header h4 { font-size: 1.2rem; font-weight: 700; color: var(--text-primary); }
+  .section-header p { color: var(--text-muted); font-size: 0.85rem; margin-top: 4px; }
+  
+  /* RESULT CARD */
+  .result-defective { border: 2px solid var(--accent) !important; background: rgba(233,69,96,0.05) !important; }
+  .result-clean { border: 2px solid var(--success) !important; background: rgba(100,255,218,0.04) !important; }
+  .result-icon { font-size: 3rem; }
+  .prob-ring { width: 80px; height: 80px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1rem; font-weight: 700; border: 3px solid; }
+  
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg-secondary); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  
+  .model-card { border: 1px solid var(--border); border-radius: 10px; background: var(--bg-card); padding: 18px; cursor: pointer; transition: all 0.2s; }
+  .model-card:hover { border-color: var(--accent); background: rgba(233,69,96,0.04); }
+  .model-card.selected { border-color: var(--accent); background: rgba(233,69,96,0.08); box-shadow: 0 0 0 1px var(--accent); }
+  
+  canvas { max-width: 100%; }
+</style>
+{% block extra_head %}{% endblock %}
+</head>
+<body>
+{% if user.is_authenticated %}
+<nav class="sidebar">
+  <div class="sidebar-brand">
+    <h5><i class="bi bi-shield-check me-2"></i>HSoMLSDP</h5>
+    <small>Defect Prediction System</small>
+  </div>
+  <div class="sidebar-nav">
+    <div class="nav-section-label">Overview</div>
+    <a href="{% url 'dashboard' %}" class="sidebar-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
+      <i class="bi bi-grid-1x2-fill"></i> Dashboard
+    </a>
+    <a href="{% url 'dataset_analytics' %}" class="sidebar-link {% if request.resolver_match.url_name == 'dataset_analytics' %}active{% endif %}">
+      <i class="bi bi-bar-chart-fill"></i> Data Analytics
+    </a>
+    <div class="nav-section-label">ML Pipeline</div>
+    <a href="{% url 'upload_dataset' %}" class="sidebar-link {% if request.resolver_match.url_name == 'upload_dataset' %}active{% endif %}">
+      <i class="bi bi-cloud-upload-fill"></i> Upload Dataset
+    </a>
+    <a href="{% url 'train_model' %}" class="sidebar-link {% if request.resolver_match.url_name == 'train_model' %}active{% endif %}">
+      <i class="bi bi-cpu-fill"></i> Train Models
+    </a>
+    <a href="{% url 'compare_models' %}" class="sidebar-link {% if request.resolver_match.url_name == 'compare_models' %}active{% endif %}">
+      <i class="bi bi-diagram-3-fill"></i> Compare Models
+    </a>
+    <div class="nav-section-label">Prediction</div>
+    <a href="{% url 'predict' %}" class="sidebar-link {% if request.resolver_match.url_name == 'predict' %}active{% endif %}">
+      <i class="bi bi-lightning-fill"></i> Predict Defect
+    </a>
+    <a href="{% url 'predictions_history' %}" class="sidebar-link {% if request.resolver_match.url_name == 'predictions_history' %}active{% endif %}">
+      <i class="bi bi-clock-history"></i> History
+    </a>
+  </div>
+  <div class="sidebar-footer">
+    <i class="bi bi-person-circle me-2"></i>{{ user.username }}<br>
+    <a href="{% url 'logout' %}" class="text-decoration-none" style="color:var(--accent);font-size:0.8rem;">
+      <i class="bi bi-box-arrow-right me-1"></i>Logout
+    </a>
+  </div>
+</nav>
+<div class="main-content">
+  <div class="topbar">
+    <span class="topbar-title">{% block page_title %}HSoMLSDP{% endblock %}</span>
+    <div class="topbar-right">
+      <span class="user-badge"><i class="bi bi-person me-1"></i>{{ user.username }}</span>
+    </div>
+  </div>
+  <div class="content-area">
+    {% if messages %}
+      {% for msg in messages %}
+        <div class="alert {% if msg.tags == 'error' %}alert-danger-dark{% else %}alert-success-dark{% endif %} mb-3 py-2 px-3" role="alert">
+          <i class="bi {% if msg.tags == 'error' %}bi-exclamation-circle{% else %}bi-check-circle{% endif %} me-2"></i>{{ msg }}
+        </div>
+      {% endfor %}
+    {% endif %}
+    {% block content %}{% endblock %}
+  </div>
+</div>
+{% else %}
+<div class="main-content" style="margin-left:0; width:100%;">
+  {% block auth_content %}{% endblock %}
+</div>
+{% endif %}
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,127 @@
+{% extends 'defect_app/base.html' %}
+{% block title %}Compare Models – HSoMLSDP{% endblock %}
+{% block page_title %}<i class="bi bi-diagram-3-fill me-2" style="color:var(--accent)"></i>Model Comparison{% endblock %}
+{% block content %}
+<div class="section-header">
+  <h4>Model Comparison</h4>
+  <p>Side-by-side performance comparison across all trained models</p>
+</div>
+
+{% if models %}
+<!-- METRICS TABLE -->
+<div class="card-dark mb-4">
+  <div class="card-title mb-3"><i class="bi bi-table me-1"></i>Performance Metrics</div>
+  <div class="table-responsive">
+    <table class="table-dark-custom">
+      <thead><tr><th>Model</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1-Score</th><th>Trained</th><th></th></tr></thead>
+      <tbody>
+        {% for m in models %}
+        <tr>
+          <td><strong>{{ m.display_name }}</strong>{% if forloop.first %} <span style="background:rgba(255,215,0,0.1);color:#ffd700;font-size:0.7rem;padding:2px 6px;border-radius:4px;margin-left:6px;">BEST</span>{% endif %}</td>
+          <td>
+            <strong style="color:var(--success);">{{ m.accuracy }}%</strong>
+            <div class="metric-bar-wrap"><div class="metric-bar" style="width:{{ m.accuracy }}%"></div></div>
+          </td>
+          <td>{{ m.precision }}%
+            <div class="metric-bar-wrap"><div class="metric-bar" style="width:{{ m.precision }}%;background:rgba(83,52,131,0.8)"></div></div>
+          </td>
+          <td>{{ m.recall }}%
+            <div class="metric-bar-wrap"><div class="metric-bar" style="width:{{ m.recall }}%;background:rgba(100,255,218,0.6)"></div></div>
+          </td>
+          <td>{{ m.f1_score }}%
+            <div class="metric-bar-wrap"><div class="metric-bar" style="width:{{ m.f1_score }}%;background:rgba(255,215,0,0.5)"></div></div>
+          </td>
+          <td style="color:var(--text-muted);font-size:0.8rem;">{{ m.trained_at|date:"d M Y" }}</td>
+          <td><a href="{% url 'model_results' m.id %}" class="btn-outline-accent btn" style="font-size:0.75rem;padding:3px 10px;">Details</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- CHARTS -->
+<div class="row g-3 mb-4">
+  <div class="col-md-6">
+    <div class="card-dark">
+      <div class="card-title mb-3"><i class="bi bi-bar-chart me-1"></i>Accuracy Comparison (Bar)</div>
+      <canvas id="accBar" height="200"></canvas>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card-dark">
+      <div class="card-title mb-3"><i class="bi bi-graph-up me-1"></i>All Metrics (Line Graph)</div>
+      <canvas id="metricsLine" height="200"></canvas>
+    </div>
+  </div>
+</div>
+<div class="row g-3">
+  <div class="col-md-6">
+    <div class="card-dark">
+      <div class="card-title mb-3"><i class="bi bi-pie-chart me-1"></i>F1-Score Distribution (Pie)</div>
+      <canvas id="f1Pie" height="220"></canvas>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card-dark">
+      <div class="card-title mb-3"><i class="bi bi-reception-4 me-1"></i>Radar – Multi-metric</div>
+      <canvas id="radarComp" height="220"></canvas>
+    </div>
+  </div>
+</div>
+
+{% else %}
+<div class="card-dark text-center py-5">
+  <i class="bi bi-cpu" style="font-size:3rem;color:var(--text-muted)"></i>
+  <h5 class="mt-3" style="color:var(--text-muted);">No models available for comparison</h5>
+  <a href="{% url 'train_model' %}" class="btn-accent btn mt-3">Train Models</a>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const names = {{ model_names_json|safe }};
+const accs = {{ accs_json|safe }};
+const precs = {{ precs_json|safe }};
+const recs = {{ recs_json|safe }};
+const f1s = {{ f1s_json|safe }};
+const colors = ['rgba(233,69,96,0.8)', 'rgba(100,255,218,0.7)', 'rgba(83,52,131,0.8)', 'rgba(255,215,0,0.7)'];
+const gridColor = 'rgba(136,146,176,0.1)';
+const tickColor = '#8892b0';
+
+if (names.length > 0) {
+  new Chart(document.getElementById('accBar'), {
+    type: 'bar',
+    data: { labels: names, datasets: [{ label: 'Accuracy %', data: accs, backgroundColor: colors, borderRadius: 8 }] },
+    options: { plugins: { legend: { display: false } }, scales: { x: { ticks: { color: tickColor }, grid: { color: gridColor } }, y: { min: 0, max: 100, ticks: { color: tickColor, callback: v => v + '%' }, grid: { color: gridColor } } } }
+  });
+  new Chart(document.getElementById('metricsLine'), {
+    type: 'line',
+    data: {
+      labels: names,
+      datasets: [
+        { label: 'Accuracy', data: accs, borderColor: '#e94560', backgroundColor: 'rgba(233,69,96,0.08)', tension: 0.4, fill: true },
+        { label: 'Precision', data: precs, borderColor: '#533483', tension: 0.4 },
+        { label: 'Recall', data: recs, borderColor: '#64ffda', tension: 0.4 },
+        { label: 'F1-Score', data: f1s, borderColor: '#ffd700', tension: 0.4 },
+      ]
+    },
+    options: { plugins: { legend: { labels: { color: tickColor } } }, scales: { x: { ticks: { color: tickColor }, grid: { color: gridColor } }, y: { min: 0, max: 100, ticks: { color: tickColor }, grid: { color: gridColor } } } }
+  });
+  new Chart(document.getElementById('f1Pie'), {
+    type: 'pie',
+    data: { labels: names, datasets: [{ data: f1s, backgroundColor: colors, borderWidth: 0 }] },
+    options: { plugins: { legend: { labels: { color: tickColor }, position: 'bottom' } } }
+  });
+  new Chart(document.getElementById('radarComp'), {
+    type: 'radar',
+    data: {
+      labels: ['Accuracy', 'Precision', 'Recall', 'F1-Score'],
+      datasets: names.map((n, i) => ({ label: n, data: [accs[i], precs[i], recs[i], f1s[i]], backgroundColor: colors[i % 4].replace('0.8','0.2').replace('0.7','0.2'), borderColor: colors[i % 4] }))
+    },
+    options: { scales: { r: { min: 0, max: 100, ticks: { color: tickColor, backdropColor: 'transparent' }, grid: { color: 'rgba(136,146,176,0.2)' }, pointLabels: { color: '#a8b2d8' } } }, plugins: { legend: { labels: { color: tickColor } } } }
+  });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,207 @@
+{% extends 'defect_app/base.html' %}
+{% block title %}Dashboard – HSoMLSDP{% endblock %}
+{% block page_title %}<i class="bi bi-grid-1x2-fill me-2" style="color:var(--accent)"></i>Dashboard{% endblock %}
+{% block content %}
+<div class="section-header">
+  <h4>System Overview</h4>
+  <p>ML model performance and prediction analytics at a glance</p>
+</div>
+
+<!-- STAT CARDS -->
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="card-dark">
+      <div class="card-title"><i class="bi bi-cpu me-1"></i>Trained Models</div>
+      <div class="stat-value stat-accent">{{ total_models }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card-dark">
+      <div class="card-title"><i class="bi bi-lightning me-1"></i>Predictions Made</div>
+      <div class="stat-value">{{ total_predictions }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card-dark">
+      <div class="card-title"><i class="bi bi-trophy me-1"></i>Best Accuracy</div>
+      <div class="stat-value stat-success">{% if best_model %}{{ best_model.accuracy }}%{% else %}—{% endif %}</div>
+      {% if best_model %}<small style="color:var(--text-muted);font-size:0.78rem;">{{ best_model.display_name }}</small>{% endif %}
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card-dark">
+      <div class="card-title"><i class="bi bi-exclamation-triangle me-1"></i>Defects Found</div>
+      <div class="stat-value stat-accent">{{ defective_count }}</div>
+      <small style="color:var(--text-muted);font-size:0.78rem;">{{ clean_count }} clean modules</small>
+    </div>
+  </div>
+</div>
+
+{% if models %}
+<!-- MODEL COMPARISON CHARTS -->
+<div class="row g-3 mb-4">
+  <div class="col-md-8">
+    <div class="card-dark">
+      <div class="card-title mb-3"><i class="bi bi-bar-chart me-1"></i>Model Performance Comparison</div>
+      <canvas id="modelCompareChart" height="180"></canvas>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card-dark">
+      <div class="card-title mb-3"><i class="bi bi-pie-chart me-1"></i>Defect Distribution</div>
+      <canvas id="defectPieChart" height="220"></canvas>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-6">
+    <div class="card-dark">
+      <div class="card-title mb-3"><i class="bi bi-graph-up me-1"></i>F1-Score Line Graph</div>
+      <canvas id="f1LineChart" height="180"></canvas>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card-dark">
+      <div class="card-title mb-3"><i class="bi bi-speedometer2 me-1"></i>Model Metrics Radar</div>
+      <canvas id="metricsRadarChart" height="180"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- MODEL TABLE -->
+<div class="card-dark mb-4">
+  <div class="card-title mb-3"><i class="bi bi-table me-1"></i>Trained Models Summary</div>
+  <div class="table-responsive">
+    <table class="table-dark-custom">
+      <thead>
+        <tr><th>Model</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1-Score</th><th>Action</th></tr>
+      </thead>
+      <tbody>
+        {% for m in models %}
+        <tr>
+          <td><strong>{{ m.display_name }}</strong></td>
+          <td>
+            {{ m.accuracy }}%
+            <div class="metric-bar-wrap"><div class="metric-bar" style="width:{{ m.accuracy }}%"></div></div>
+          </td>
+          <td>{{ m.precision }}%</td>
+          <td>{{ m.recall }}%</td>
+          <td>{{ m.f1_score }}%</td>
+          <td><a href="{% url 'model_results' m.id %}" class="btn-outline-accent btn" style="font-size:0.78rem;padding:4px 12px;">View</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<div class="card-dark text-center py-5 mb-4">
+  <i class="bi bi-cpu" style="font-size:3rem;color:var(--text-muted)"></i>
+  <h5 class="mt-3" style="color:var(--text-muted);">No models trained yet</h5>
+  <p style="color:var(--text-muted);font-size:0.85rem;">Upload a dataset and train your first model to see analytics here.</p>
+  <a href="{% url 'train_model' %}" class="btn-accent btn mt-2">Train a Model</a>
+</div>
+{% endif %}
+
+<!-- RECENT PREDICTIONS -->
+{% if recent_predictions %}
+<div class="card-dark">
+  <div class="card-title mb-3"><i class="bi bi-clock-history me-1"></i>Recent Predictions</div>
+  <div class="table-responsive">
+    <table class="table-dark-custom">
+      <thead><tr><th>Module</th><th>Result</th><th>Severity</th><th>Probability</th><th>Model</th><th>Time</th></tr></thead>
+      <tbody>
+        {% for p in recent_predictions %}
+        <tr>
+          <td>{{ p.module_name }}</td>
+          <td>{% if p.prediction_result == 1 %}<span class="badge-defective">Defective</span>{% else %}<span class="badge-clean">Clean</span>{% endif %}</td>
+          <td><span class="badge-severity-{{ p.severity|lower }}">{{ p.severity }}</span></td>
+          <td>{{ p.probability_defective }}%</td>
+          <td style="color:var(--text-muted);font-size:0.8rem;">{{ p.model_used.display_name|default:"—" }}</td>
+          <td style="color:var(--text-muted);font-size:0.78rem;">{{ p.predicted_at|date:"d M, H:i" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const CHART_DEFAULTS = {
+  plugins: { legend: { labels: { color: '#8892b0', font: { size: 11 } } } },
+  scales: {
+    x: { ticks: { color: '#8892b0' }, grid: { color: 'rgba(136,146,176,0.1)' } },
+    y: { ticks: { color: '#8892b0' }, grid: { color: 'rgba(136,146,176,0.1)' }, min: 0, max: 100 }
+  }
+};
+const modelNames = {{ model_names_json|safe }};
+const accs = {{ model_accs_json|safe }};
+const f1s = {{ model_f1s_json|safe }};
+const precs = {{ model_precs_json|safe }};
+const recs = {{ model_recs_json|safe }};
+
+if (modelNames.length > 0) {
+  // Bar chart
+  new Chart(document.getElementById('modelCompareChart'), {
+    type: 'bar',
+    data: {
+      labels: modelNames,
+      datasets: [
+        { label: 'Accuracy', data: accs, backgroundColor: 'rgba(233,69,96,0.7)', borderRadius: 6 },
+        { label: 'Precision', data: precs, backgroundColor: 'rgba(83,52,131,0.7)', borderRadius: 6 },
+        { label: 'Recall', data: recs, backgroundColor: 'rgba(100,255,218,0.5)', borderRadius: 6 },
+        { label: 'F1-Score', data: f1s, backgroundColor: 'rgba(255,215,0,0.5)', borderRadius: 6 },
+      ]
+    },
+    options: { ...CHART_DEFAULTS, responsive: true }
+  });
+
+  // Pie chart
+  const defective = {{ defective_count }};
+  const clean = {{ clean_count }};
+  if (defective + clean > 0) {
+    new Chart(document.getElementById('defectPieChart'), {
+      type: 'doughnut',
+      data: {
+        labels: ['Defective', 'Clean'],
+        datasets: [{ data: [defective, clean], backgroundColor: ['rgba(233,69,96,0.8)', 'rgba(100,255,218,0.6)'], borderWidth: 0 }]
+      },
+      options: { plugins: { legend: { labels: { color: '#8892b0' }, position: 'bottom' } }, cutout: '60%' }
+    });
+  }
+
+  // Line chart
+  new Chart(document.getElementById('f1LineChart'), {
+    type: 'line',
+    data: {
+      labels: modelNames,
+      datasets: [
+        { label: 'F1-Score', data: f1s, borderColor: '#e94560', backgroundColor: 'rgba(233,69,96,0.1)', tension: 0.4, fill: true, pointBackgroundColor: '#e94560' },
+        { label: 'Accuracy', data: accs, borderColor: '#64ffda', backgroundColor: 'rgba(100,255,218,0.05)', tension: 0.4, fill: true, pointBackgroundColor: '#64ffda' },
+      ]
+    },
+    options: { ...CHART_DEFAULTS, responsive: true }
+  });
+
+  // Radar chart (first model)
+  new Chart(document.getElementById('metricsRadarChart'), {
+    type: 'radar',
+    data: {
+      labels: ['Accuracy', 'Precision', 'Recall', 'F1-Score'],
+      datasets: modelNames.map((name, i) => {
+        const colors = ['rgba(233,69,96,0.5)', 'rgba(100,255,218,0.4)', 'rgba(83,52,131,0.5)', 'rgba(255,215,0,0.4)'];
+        return { label: name, data: [accs[i], precs[i], recs[i], f1s[i]], backgroundColor: colors[i % 4], borderColor: colors[i % 4].replace('0.5', '1').replace('0.4', '1'), pointBackgroundColor: '#fff' };
+      })
+    },
+    options: {
+      scales: { r: { ticks: { color: '#8892b0', backdropColor: 'transparent', stepSize: 20 }, grid: { color: 'rgba(136,146,176,0.2)' }, pointLabels: { color: '#a8b2d8' }, min: 0, max: 100 } },
+      plugins: { legend: { labels: { color: '#8892b0' } } }
+    }
+  });
+}
+</script>
+{% endblock %}

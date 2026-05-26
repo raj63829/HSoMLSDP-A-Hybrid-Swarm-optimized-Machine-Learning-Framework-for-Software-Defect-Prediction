@@ -1,0 +1,46 @@
+{% extends 'defect_app/base.html' %}
+{% block title %}Prediction History – HSoMLSDP{% endblock %}
+{% block page_title %}<i class="bi bi-clock-history me-2" style="color:var(--accent)"></i>Prediction History{% endblock %}
+{% block content %}
+<div class="section-header">
+  <h4>Prediction History</h4>
+  <p>All predictions made using trained models</p>
+</div>
+<div class="card-dark">
+  {% if predictions %}
+  <div class="table-responsive">
+    <table class="table-dark-custom">
+      <thead>
+        <tr><th>Module</th><th>Result</th><th>Severity</th><th>Probability</th><th>Model</th><th>By</th><th>Date</th></tr>
+      </thead>
+      <tbody>
+        {% for p in predictions %}
+        <tr>
+          <td><strong>{{ p.module_name }}</strong></td>
+          <td>{% if p.prediction_result == 1 %}<span class="badge-defective">Defective</span>{% else %}<span class="badge-clean">Clean</span>{% endif %}</td>
+          <td><span class="badge-severity-{{ p.severity|lower }}">{{ p.severity }}</span></td>
+          <td>
+            <div style="display:flex;align-items:center;gap:8px;">
+              {{ p.probability_defective }}%
+              <div style="flex:1;max-width:60px;">
+                <div class="metric-bar-wrap"><div class="metric-bar" style="width:{{ p.probability_defective }}%;{% if p.prediction_result == 1 %}background:var(--accent){% else %}background:var(--success){% endif %}"></div></div>
+              </div>
+            </div>
+          </td>
+          <td style="color:var(--text-muted);font-size:0.8rem;">{{ p.model_used.display_name|default:"—" }}</td>
+          <td style="color:var(--text-muted);font-size:0.8rem;">{{ p.predicted_by.username|default:"—" }}</td>
+          <td style="color:var(--text-muted);font-size:0.78rem;">{{ p.predicted_at|date:"d M Y, H:i" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="text-center py-5" style="color:var(--text-muted);">
+    <i class="bi bi-inbox" style="font-size:3rem;"></i>
+    <h5 class="mt-3">No predictions yet</h5>
+    <a href="{% url 'predict' %}" class="btn-accent btn mt-2">Make First Prediction</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

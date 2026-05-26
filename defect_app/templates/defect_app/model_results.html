@@ -1,0 +1,112 @@
+{% extends 'defect_app/base.html' %}
+{% block title %}{{ model.display_name }} Results – HSoMLSDP{% endblock %}
+{% block page_title %}<i class="bi bi-graph-up me-2" style="color:var(--accent)"></i>Model Results: {{ model.display_name }}{% endblock %}
+{% block content %}
+<div class="section-header">
+  <h4>{{ model.display_name }}</h4>
+  <p>Trained on {{ model.trained_at|date:"d M Y, H:i" }}{% if model.dataset %} · Dataset: {{ model.dataset.file_name }}{% endif %}</p>
+</div>
+
+<!-- METRIC CARDS -->
+<div class="row g-3 mb-4">
+  {% for label, val, color, icon in metrics %}
+  <div class="col-md-3">
+    <div class="card-dark text-center">
+      <div class="card-title">{{ label }}</div>
+      <div class="stat-value" style="color:{{ color }};font-size:1.8rem;">{{ val }}%</div>
+      <div class="metric-bar-wrap mt-2"><div class="metric-bar" style="width:{{ val }}%"></div></div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- PLOTS -->
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="card-dark text-center">
+      <div class="card-title mb-2"><i class="bi bi-grid me-1"></i>Confusion Matrix</div>
+      {% if cm_plot %}
+      <img src="data:image/png;base64,{{ cm_plot }}" style="width:100%;border-radius:8px;">
+      {% else %}
+      <div style="color:var(--text-muted);padding:20px;">Refresh to regenerate plot</div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card-dark text-center">
+      <div class="card-title mb-2"><i class="bi bi-activity me-1"></i>ROC Curve</div>
+      {% if roc_plot %}
+      <img src="data:image/png;base64,{{ roc_plot }}" style="width:100%;border-radius:8px;">
+      {% else %}
+      <div style="color:var(--text-muted);padding:20px;font-size:0.83rem;">ROC plot available after fresh training session.</div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card-dark text-center">
+      <div class="card-title mb-2"><i class="bi bi-bar-chart me-1"></i>Feature Importances</div>
+      {% if fi_plot %}
+      <img src="data:image/png;base64,{{ fi_plot }}" style="width:100%;border-radius:8px;">
+      {% else %}
+      <div style="color:var(--text-muted);padding:20px;">Refresh to regenerate plot</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- METRICS TABLE -->
+<div class="row g-3">
+  <div class="col-md-5">
+    <div class="card-dark">
+      <div class="card-title mb-3"><i class="bi bi-table me-1"></i>Confusion Matrix Breakdown</div>
+      {% if model.confusion_matrix_data %}
+      {% with cm=model.confusion_matrix_data %}
+      <table class="table-dark-custom">
+        <thead><tr><th></th><th>Pred: Clean</th><th>Pred: Defective</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Actual: Clean</strong></td><td style="color:var(--success);">{{ cm.0.0 }}</td><td style="color:var(--accent);">{{ cm.0.1 }}</td></tr>
+          <tr><td><strong>Actual: Defective</strong></td><td style="color:var(--accent);">{{ cm.1.0 }}</td><td style="color:var(--success);">{{ cm.1.1 }}</td></tr>
+        </tbody>
+      </table>
+      {% endwith %}
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-md-7">
+    <div class="card-dark">
+      <div class="card-title mb-2">Metrics Summary</div>
+      <canvas id="metricsBar" height="160"></canvas>
+    </div>
+  </div>
+</div>
+
+<div class="mt-3 d-flex gap-2">
+  <a href="{% url 'predict' %}" class="btn-accent btn"><i class="bi bi-lightning me-2"></i>Make Prediction</a>
+  <a href="{% url 'compare_models' %}" class="btn-outline-accent btn"><i class="bi bi-diagram-3 me-2"></i>Compare All Models</a>
+  <a href="{% url 'train_model' %}" class="btn-dark-card btn"><i class="bi bi-arrow-left me-1"></i>Back to Training</a>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+new Chart(document.getElementById('metricsBar'), {
+  type: 'bar',
+  data: {
+    labels: ['Accuracy', 'Precision', 'Recall', 'F1-Score'],
+    datasets: [{
+      data: [{{ model.accuracy }}, {{ model.precision }}, {{ model.recall }}, {{ model.f1_score }}],
+      backgroundColor: ['rgba(233,69,96,0.7)', 'rgba(83,52,131,0.7)', 'rgba(100,255,218,0.5)', 'rgba(255,215,0,0.5)'],
+      borderRadius: 6
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { min: 0, max: 100, ticks: { color: '#8892b0', callback: v => v + '%' }, grid: { color: 'rgba(136,146,176,0.1)' } },
+      y: { ticks: { color: '#a8b2d8' }, grid: { display: false } }
+    }
+  }
+});
+</script>
+{% endblock %}

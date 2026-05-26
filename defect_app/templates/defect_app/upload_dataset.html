@@ -1,0 +1,66 @@
+{% extends 'defect_app/base.html' %}
+{% block title %}Upload Dataset – HSoMLSDP{% endblock %}
+{% block page_title %}<i class="bi bi-cloud-upload-fill me-2" style="color:var(--accent)"></i>Upload Dataset{% endblock %}
+{% block content %}
+<div class="section-header">
+  <h4>Dataset Management</h4>
+  <p>Upload CSV datasets for training ML models</p>
+</div>
+<div class="row g-3">
+  <div class="col-md-5">
+    <div class="card-dark">
+      <div class="card-title mb-3"><i class="bi bi-upload me-1"></i>Upload New Dataset</div>
+      <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        <div class="mb-3">
+          <label class="form-label">CSV File</label>
+          {{ form.uploaded_file }}
+          <div style="color:var(--text-muted);font-size:0.78rem;margin-top:6px;">
+            Expected columns: Module_ID, Programming_Language, Lines_of_Code, Cyclomatic_Complexity, Defect_Label, etc.
+          </div>
+        </div>
+        <button type="submit" class="btn-accent btn">
+          <i class="bi bi-cloud-upload me-2"></i>Upload Dataset
+        </button>
+        {% if form.uploaded_file.errors %}
+        <div class="alert-danger-dark p-2 mt-2 rounded" style="font-size:0.82rem;">{{ form.uploaded_file.errors.0 }}</div>
+        {% endif %}
+      </form>
+    </div>
+    <div class="card-dark mt-3">
+      <div class="card-title mb-2"><i class="bi bi-info-circle me-1"></i>Dataset Format</div>
+      <div style="color:var(--text-muted);font-size:0.82rem;line-height:1.7;">
+        Required columns:<br>
+        <code style="color:var(--success);">Module_ID, Programming_Language, Module_Type, Lines_of_Code, Cyclomatic_Complexity, Code_Churn, Number_of_Functions, Inheritance_Depth, Coupling, Cohesion, Comment_Density, Developer_Experience_Years, Prior_Bugs, Test_Coverage_Percentage, Code_Review_Time_Hours, Response_Time_Seconds, Memory_Usage_MB, Defect_Label</code>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-7">
+    <div class="card-dark">
+      <div class="card-title mb-3"><i class="bi bi-folder2-open me-1"></i>Uploaded Datasets</div>
+      {% if datasets %}
+      <div class="table-responsive">
+        <table class="table-dark-custom">
+          <thead><tr><th>File Name</th><th>Records</th><th>Features</th><th>Uploaded</th></tr></thead>
+          <tbody>
+            {% for ds in datasets %}
+            <tr>
+              <td><i class="bi bi-filetype-csv me-2" style="color:var(--success)"></i>{{ ds.file_name }}</td>
+              <td>{{ ds.record_count }}</td>
+              <td>{{ ds.feature_count }}</td>
+              <td style="color:var(--text-muted);font-size:0.8rem;">{{ ds.uploaded_at|date:"d M Y" }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="text-center py-4" style="color:var(--text-muted);">
+        <i class="bi bi-folder-x" style="font-size:2rem;"></i>
+        <p class="mt-2 mb-0">No datasets uploaded yet.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

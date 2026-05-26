@@ -1,0 +1,486 @@
+{% extends 'defect_app/base.html' %}
+{% block title %}Train Model – HSoMLSDP{% endblock %}
+{% block page_title %}<i class="bi bi-cpu-fill me-2" style="color:var(--accent)"></i>Train Models{% endblock %}
+{% block content %}
+<div class="section-header">
+  <h4>ML Model Training</h4>
+  <p>Select a model and dataset to train. Results include accuracy, confusion matrix, and feature importances.</p>
+</div>
+<div class="row g-3">
+  <div class="col-md-7">
+    <div class="card-dark mb-3">
+      <div class="card-title mb-3"><i class="bi bi-gear me-1"></i>Select Model</div>
+      <form method="post" id="trainForm">
+        {% csrf_token %}
+        <input type="hidden" name="model_name" id="selectedModel">
+        <div class="row g-2 mb-3">
+          {% for m in available_models %}
+          <div class="col-6">
+            <div class="model-card" onclick="selectModel('{{ m.key }}', this)">
+              <div style="font-weight:600;font-size:0.9rem;color:var(--text-primary);margin-bottom:4px;">
+                {% if m.key == 'random_forest' %}🌲{% elif m.key == 'xgboost' %}⚡{% elif m.key == 'logistic_regression' %}📈{% else %}🔷{% endif %}
+                {{ m.name }}
+              </div>
+              <div style="font-size:0.78rem;color:var(--text-muted);">{{ m.desc }}</div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Dataset</label>
+          <select name="dataset_id" class="form-select">
+            <option value="">— Select Dataset —</option>
+            {% for ds in datasets %}
+            <option value="{{ ds.id }}">{{ ds.file_name }} ({{ ds.record_count }} records)</option>
+            {% endfor %}
+          </select>
+          {% if not datasets %}
+          <div style="color:var(--accent);font-size:0.78rem;margin-top:4px;">
+            <i class="bi bi-exclamation-triangle me-1"></i>No datasets found. <a href="{% url 'upload_dataset' %}" style="color:var(--accent);">Upload one first.</a>
+          </div>
+          {% endif %}
+        </div>
+        <button type="submit" class="btn-accent btn" id="trainBtn" onclick="return validateForm()">
+          <i class="bi bi-play-fill me-2"></i>Start Training
+        </button>
+      </form>
+    </div>
+  </div>
+  <div class="col-md-5">
+    <div class="card-dark">
+      <div class="card-title mb-3"><i class="bi bi-list-check me-1"></i>Previously Trained</div>
+      {% if trained_models %}
+      {% for m in trained_models %}
+      <div style="background:var(--bg-card2);border-radius:8px;padding:12px;margin-bottom:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-size:0.87rem;">{{ m.display_name }}</strong>
+          <a href="{% url 'model_results' m.id %}" class="btn-outline-accent btn" style="font-size:0.75rem;padding:3px 10px;">View</a>
+        </div>
+        <div style="display:flex;gap:16px;margin-top:6px;">
+          <span style="font-size:0.78rem;color:var(--success);">Acc: {{ m.accuracy }}%</span>
+          <span style="font-size:0.78rem;color:var(--text-muted);">F1: {{ m.f1_score }}%</span>
+          <span style="font-size:0.78rem;color:var(--text-muted);">{{ m.trained_at|date:"d M Y" }}</span>
+        </div>
+        <div class="metric-bar-wrap mt-1"><div class="metric-bar" style="width:{{ m.accuracy }}%"></div></div>
+      </div>
+      {% endfor %}
+      {% else %}
+      <div class="text-center py-3" style="color:var(--text-muted);font-size:0.85rem;">No models trained yet.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Beautiful Glassmorphic Training Progress Modal -->
+<div id="trainingModal" class="modal-overlay" style="display:none;">
+  <div class="glass-modal-card">
+    <div class="modal-header-custom mb-3">
+      <h4 style="margin:0; font-weight:700; color:var(--accent);">
+        <i class="bi bi-cpu-fill me-2 pulse-anim"></i>Training ML Model
+      </h4>
+      <div id="modelRunningName" style="font-size:0.87rem;color:var(--text-muted);margin-top:4px;font-weight:600;"></div>
+    </div>
+    <div class="modal-body-custom">
+      <div class="progress-circle-wrap">
+        <svg class="progress-ring" width="120" height="120">
+          <circle class="progress-ring__background" stroke="var(--bg-card2)" stroke-width="6" fill="transparent" r="48" cx="60" cy="60"/>
+          <circle class="progress-ring__circle" stroke="var(--accent)" stroke-width="6" fill="transparent" r="48" cx="60" cy="60" stroke-linecap="round"/>
+        </svg>
+        <div class="progress-percent" id="progressPercent">0%</div>
+      </div>
+      
+      <div class="progress-bar-linear-wrap">
+        <div class="progress-bar-linear" id="progressBarLinear" style="width: 0%"></div>
+      </div>
+
+      <div class="status-step-title" id="statusStepTitle">Initializing training...</div>
+      <div class="status-details" id="statusDetails">Starting the background worker thread...</div>
+      
+      <!-- Animated steps list -->
+      <div class="training-steps-list mt-3">
+        <div class="step-item" id="step_preprocess">
+          <i class="bi bi-circle-fill me-2 icon-status" style="font-size:0.6rem;"></i>Preprocess & Filter Dataset
+        </div>
+        <div class="step-item" id="step_fit">
+          <i class="bi bi-circle-fill me-2 icon-status" style="font-size:0.6rem;"></i>Fit Estimator & Train Model
+        </div>
+        <div class="step-item" id="step_metrics">
+          <i class="bi bi-circle-fill me-2 icon-status" style="font-size:0.6rem;"></i>Calculate Performance Metrics
+        </div>
+        <div class="step-item" id="step_plots">
+          <i class="bi bi-circle-fill me-2 icon-status" style="font-size:0.6rem;"></i>Generate Visualization Plots
+        </div>
+        <div class="step-item" id="step_db">
+          <i class="bi bi-circle-fill me-2 icon-status" style="font-size:0.6rem;"></i>Write Model Metadata to DB
+        </div>
+      </div>
+      
+      <div id="errorContainer" class="alert alert-danger-dark mt-3 text-start" style="display:none;font-size:0.82rem;">
+        <i class="bi bi-exclamation-triangle-fill me-2" style="color:var(--accent);"></i><span id="errorMessage" style="color:var(--text-primary);"></span>
+        <button type="button" class="btn btn-sm btn-outline-accent mt-3 d-block mx-auto" onclick="closeTrainingModal()">Close & Retry</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+/* Glassmorphic Modal Overlay */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(10, 10, 26, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  z-index: 9999;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  animation: fadeIn 0.3s ease-out;
+}
+
+.glass-modal-card {
+  background: rgba(22, 33, 62, 0.6);
+  border: 1px solid var(--border);
+  box-shadow: 0 12px 40px 0 rgba(0, 0, 0, 0.6);
+  border-radius: 16px;
+  width: 90%;
+  max-width: 440px;
+  padding: 32px 28px;
+  text-align: center;
+  color: var(--text-primary);
+  animation: scaleUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Animations */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes scaleUp {
+  from { transform: scale(0.9); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+.pulse-anim {
+  animation: pulse 1.5s infinite ease-in-out;
+}
+@keyframes pulse {
+  0% { transform: scale(1); opacity: 0.8; }
+  50% { transform: scale(1.15); opacity: 1; }
+  100% { transform: scale(1); opacity: 0.8; }
+}
+
+/* SVG Circular Progress Ring */
+.progress-circle-wrap {
+  position: relative;
+  display: inline-block;
+  margin: 10px 0 20px;
+}
+.progress-ring {
+  transform: rotate(-90deg);
+}
+.progress-ring__circle {
+  transition: stroke-dashoffset 0.3s ease-out;
+  transform-origin: 50% 50%;
+}
+.progress-percent {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  font-family: 'Segoe UI', monospace;
+}
+
+/* Linear Progress Bar */
+.progress-bar-linear-wrap {
+  width: 100%;
+  height: 6px;
+  background: var(--bg-primary);
+  border-radius: 4px;
+  overflow: hidden;
+  margin-bottom: 20px;
+}
+.progress-bar-linear {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent) 0%, var(--success) 100%);
+  transition: width 0.3s ease-out;
+  border-radius: 4px;
+}
+
+/* Status steps styling */
+.status-step-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  margin-bottom: 4px;
+  color: var(--text-primary);
+}
+.status-details {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  margin-bottom: 20px;
+  min-height: 20px;
+}
+
+/* Steps list */
+.training-steps-list {
+  text-align: left;
+  background: rgba(10, 10, 20, 0.4);
+  padding: 16px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+}
+.step-item {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  transition: all 0.3s;
+}
+.step-item.active {
+  color: var(--accent);
+  font-weight: 600;
+}
+.step-item.active .icon-status {
+  color: var(--accent);
+  animation: pulse-dot 1s infinite ease-in-out;
+}
+.step-item.completed {
+  color: var(--success);
+}
+.step-item.completed .icon-status {
+  color: var(--success);
+}
+
+@keyframes pulse-dot {
+  0% { transform: scale(1); opacity: 0.6; }
+  50% { transform: scale(1.3); opacity: 1; }
+  100% { transform: scale(1); opacity: 0.6; }
+}
+
+.step-item:last-child {
+  margin-bottom: 0;
+}
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let pollingInterval = null;
+
+function selectModel(key, el) {
+  document.querySelectorAll('.model-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  document.getElementById('selectedModel').value = key;
+}
+
+function getModelDisplayName(key) {
+  const names = {
+    'random_forest': '🌲 Random Forest Classifier',
+    'xgboost': '⚡ XGBoost Classifier',
+    'logistic_regression': '📈 Logistic Regression',
+    'svm': '🔷 Support Vector Machine (SVM)'
+  };
+  return names[key] || key;
+}
+
+// Reset steps styles
+function resetStepIndicators() {
+  document.querySelectorAll('.step-item').forEach(el => {
+    el.className = 'step-item';
+    el.querySelector('.icon-status').className = 'bi bi-circle-fill me-2 icon-status';
+  });
+}
+
+function updateStepIndicators(progress) {
+  resetStepIndicators();
+  
+  const stepPreprocess = document.getElementById('step_preprocess');
+  const stepFit = document.getElementById('step_fit');
+  const stepMetrics = document.getElementById('step_metrics');
+  const stepPlots = document.getElementById('step_plots');
+  const stepDb = document.getElementById('step_db');
+
+  if (progress <= 10) {
+    stepPreprocess.classList.add('active');
+  } else if (progress <= 75) {
+    stepPreprocess.classList.add('completed');
+    stepPreprocess.querySelector('.icon-status').className = 'bi bi-check-circle-fill me-2 icon-status';
+    stepFit.classList.add('active');
+  } else if (progress <= 84) {
+    stepPreprocess.classList.add('completed');
+    stepPreprocess.querySelector('.icon-status').className = 'bi bi-check-circle-fill me-2 icon-status';
+    stepFit.classList.add('completed');
+    stepFit.querySelector('.icon-status').className = 'bi bi-check-circle-fill me-2 icon-status';
+    stepMetrics.classList.add('active');
+  } else if (progress <= 92) {
+    stepPreprocess.classList.add('completed');
+    stepPreprocess.querySelector('.icon-status').className = 'bi bi-check-circle-fill me-2 icon-status';
+    stepFit.classList.add('completed');
+    stepFit.querySelector('.icon-status').className = 'bi bi-check-circle-fill me-2 icon-status';
+    stepMetrics.classList.add('completed');
+    stepMetrics.querySelector('.icon-status').className = 'bi bi-check-circle-fill me-2 icon-status';
+    stepPlots.classList.add('active');
+  } else if (progress <= 99) {
+    stepPreprocess.classList.add('completed');
+    stepPreprocess.querySelector('.icon-status').className = 'bi bi-check-circle-fill me-2 icon-status';
+    stepFit.classList.add('completed');
+    stepFit.querySelector('.icon-status').className = 'bi bi-check-circle-fill me-2 icon-status';
+    stepMetrics.classList.add('completed');
+    stepMetrics.querySelector('.icon-status').className = 'bi bi-check-circle-fill me-2 icon-status';
+    stepPlots.classList.add('completed');
+    stepPlots.querySelector('.icon-status').className = 'bi bi-check-circle-fill me-2 icon-status';
+    stepDb.classList.add('active');
+  } else {
+    document.querySelectorAll('.step-item').forEach(el => {
+      el.classList.add('completed');
+      el.querySelector('.icon-status').className = 'bi bi-check-circle-fill me-2 icon-status';
+    });
+  }
+}
+
+function closeTrainingModal() {
+  document.getElementById('trainingModal').style.display = 'none';
+  if (pollingInterval) {
+    clearInterval(pollingInterval);
+    pollingInterval = null;
+  }
+  document.getElementById('trainBtn').disabled = false;
+  document.getElementById('trainBtn').innerHTML = '<i class="bi bi-play-fill me-2"></i>Start Training';
+}
+
+function startPolling(taskId) {
+  const circle = document.querySelector('.progress-ring__circle');
+  const radius = circle.r.baseVal.value;
+  const circumference = radius * 2 * Math.PI;
+
+  circle.style.strokeDasharray = `${circumference} ${circumference}`;
+  circle.style.strokeDashoffset = `${circumference}`;
+
+  function setProgress(percent) {
+    const offset = circumference - (percent / 100) * circumference;
+    circle.style.strokeDashoffset = offset;
+    document.getElementById('progressPercent').innerText = `${Math.round(percent)}%`;
+    document.getElementById('progressBarLinear').style.width = `${percent}%`;
+  }
+
+  // Show progress ring and hide error container
+  document.querySelector('.progress-circle-wrap').style.display = 'inline-block';
+  document.querySelector('.progress-bar-linear-wrap').style.display = 'block';
+  document.getElementById('statusStepTitle').style.display = 'block';
+  document.getElementById('statusDetails').style.display = 'block';
+  document.querySelector('.training-steps-list').style.display = 'block';
+  document.getElementById('errorContainer').style.display = 'none';
+
+  setProgress(0);
+  resetStepIndicators();
+
+  pollingInterval = setInterval(async () => {
+    try {
+      const response = await fetch(`/train/status/${taskId}/`);
+      if (!response.ok) throw new Error('Failed to fetch status');
+      
+      const data = await response.json();
+      
+      if (data.status === 'training' || data.status === 'pending' || data.status === 'completed') {
+        setProgress(data.progress);
+        updateStepIndicators(data.progress);
+        document.getElementById('statusDetails').innerText = data.step || 'Running training tasks...';
+        
+        if (data.status === 'completed' && data.progress === 100) {
+          clearInterval(pollingInterval);
+          pollingInterval = null;
+          document.getElementById('statusStepTitle').innerText = 'Completed!';
+          document.getElementById('statusStepTitle').style.color = 'var(--success)';
+          document.getElementById('statusDetails').innerText = 'Loading results page...';
+          
+          setTimeout(() => {
+            window.location.href = `/results/${data.model_id}/`;
+          }, 600);
+        }
+      } else if (data.status === 'failed') {
+        clearInterval(pollingInterval);
+        pollingInterval = null;
+        showTrainingError(data.error || 'Unknown training error occurred.');
+      }
+    } catch (err) {
+      console.error('Polling error:', err);
+    }
+  }, 300);
+}
+
+function showTrainingError(message) {
+  document.querySelector('.progress-circle-wrap').style.display = 'none';
+  document.querySelector('.progress-bar-linear-wrap').style.display = 'none';
+  document.getElementById('statusStepTitle').style.display = 'none';
+  document.getElementById('statusDetails').style.display = 'none';
+  document.querySelector('.training-steps-list').style.display = 'none';
+  
+  document.getElementById('errorMessage').innerText = message;
+  document.getElementById('errorContainer').style.display = 'block';
+}
+
+async function handleFormSubmit(e) {
+  e.preventDefault();
+  
+  const modelName = document.getElementById('selectedModel').value;
+  if (!modelName) {
+    alert('Please select a model first.');
+    return;
+  }
+  
+  const form = document.getElementById('trainForm');
+  const formData = new FormData(form);
+  
+  // Disable button
+  document.getElementById('trainBtn').disabled = true;
+  document.getElementById('trainBtn').innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Training...';
+  
+  // Show training modal
+  document.getElementById('modelRunningName').innerText = getModelDisplayName(modelName);
+  document.getElementById('statusStepTitle').innerText = 'Initializing training...';
+  document.getElementById('statusStepTitle').style.color = 'var(--text-primary)';
+  document.getElementById('statusDetails').innerText = 'Connecting to back-end worker...';
+  document.getElementById('trainingModal').style.display = 'flex';
+  
+  try {
+    const response = await fetch('', {
+      method: 'POST',
+      body: formData,
+      headers: {
+        'X-Requested-With': 'XMLHttpRequest'
+      }
+    });
+    
+    if (!response.ok) {
+      const errData = await response.json();
+      throw new Error(errData.error || 'Server error occurred.');
+    }
+    
+    const data = await response.json();
+    if (data.status === 'started' && data.task_id) {
+      startPolling(data.task_id);
+    } else {
+      throw new Error('Could not start training task.');
+    }
+  } catch (err) {
+    console.error('Submit error:', err);
+    showTrainingError(err.message);
+  }
+}
+
+// Bind form submit
+document.addEventListener('DOMContentLoaded', () => {
+  const form = document.getElementById('trainForm');
+  if (form) {
+    form.addEventListener('submit', handleFormSubmit);
+  }
+});
+</script>
+{% endblock %}
